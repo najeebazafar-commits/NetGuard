@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetGuard | Network Security & Monitoring</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%2338bdf8' d='M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5z'/></svg>">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#0b1120; --panel:#111a2e; --panel2:#16213a; --line:#23314f; --text:#e5ecf6; --muted:#8b9bb8;
+          --accent:#38bdf8; --accent2:#818cf8; --high:#f43f5e; --med:#f59e0b; --low:#10b981; --radius:12px; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; font-family:"Segoe UI", Inter, Ubuntu, Arial, sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+  a { color:var(--accent); text-decoration:none; }
+  .top { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:18px; padding:12px 24px;
+         background:rgba(11,17,32,.92); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); }
+  .brand { display:flex; align-items:center; gap:10px; }
+  .brand svg { width:30px; height:30px; }
+  .brand b { font-size:18px; letter-spacing:.3px; }
+  .brand small { display:block; color:var(--muted); font-size:12px; }
+  .spacer { flex:1; }
+  .pill { display:inline-flex; align-items:center; gap:7px; padding:5px 11px; border:1px solid var(--line); border-radius:999px;
+          font-size:12px; color:var(--muted); background:var(--panel); }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--muted); }
+  .dot.live { background:var(--low); box-shadow:0 0 0 0 rgba(16,185,129,.6); animation:pulse 1.6s infinite; }
+  @keyframes pulse { 70% { box-shadow:0 0 0 8px rgba(16,185,129,0); } 100% { box-shadow:0 0 0 0 rgba(16,185,129,0); } }
+  .threat { font-weight:600; }
+  .lvl-Normal { color:var(--low); border-color:rgba(16,185,129,.4); }
+  .lvl-Guarded { color:#a3e635; border-color:rgba(163,230,53,.4); }
+  .lvl-Elevated { color:var(--med); border-color:rgba(245,158,11,.5); }
+  .lvl-High { color:var(--high); border-color:rgba(244,63,94,.6); }
+  .layout { display:grid; grid-template-columns:200px 1fr; }
+  nav { position:sticky; top:57px; align-self:start; height:calc(100vh - 57px); padding:18px 12px; border-right:1px solid var(--line); }
+  nav a { display:block; padding:9px 12px; margin-bottom:4px; border-radius:8px; color:var(--muted); }
+  nav a:hover { background:var(--panel); color:var(--text); }
+  nav .foot { position:absolute; bottom:18px; left:12px; right:12px; font-size:11px; color:var(--muted); line-height:1.5; }
+  main { padding:20px 24px 40px; display:grid; gap:16px; grid-template-columns:repeat(12, 1fr); }
+  section.title { grid-column:span 12; margin-top:6px; display:flex; align-items:baseline; gap:10px; scroll-margin-top:70px; }
+  section.title h2 { margin:0; font-size:17px; }
+  section.title span { color:var(--muted); font-size:13px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px; min-width:0; }
+  .card h3 { margin:0 0 12px; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .card h3 small { color:var(--muted); font-weight:400; font-size:12px; }
+  .kpi { grid-column:span 2; }
+  .kpi .l { color:var(--muted); font-size:12px; }
+  .kpi .v { font-size:26px; font-weight:600; margin-top:6px; }
+  .kpi .s { color:var(--muted); font-size:12px; margin-top:2px; }
+  .w3 { grid-column:span 3; } .w4 { grid-column:span 4; } .w5 { grid-column:span 5; } .w6 { grid-column:span 6; }
+  .w7 { grid-column:span 7; } .w8 { grid-column:span 8; } .w12 { grid-column:span 12; }
+  .chart { position:relative; height:230px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.4px; position:sticky; top:0; background:var(--panel); }
+  tbody tr:hover { background:var(--panel2); }
+  .scroll { max-height:330px; overflow:auto; scrollbar-color:#2b3b5c transparent; scrollbar-width:thin; }
+  .scroll::-webkit-scrollbar { width:8px; height:8px; } .scroll::-webkit-scrollbar-track { background:transparent; }
+  .scroll::-webkit-scrollbar-thumb { background:#2b3b5c; border-radius:8px; } .scroll::-webkit-scrollbar-corner { background:transparent; }
+  html { scrollbar-color:#2b3b5c #0b1120; }
+  .nowrap td { white-space:nowrap; } .nowrap td.wrap { white-space:normal; word-break:break-all; min-width:220px; }
+  .layers { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px; }
+  .layers .layer { margin:0; } .layers dl { grid-template-columns:150px 1fr; } .layers dd { word-break:break-all; }
+  .mono { font-family:Consolas, "Ubuntu Mono", monospace; font-size:12.5px; }
+  .muted { color:var(--muted); }
+  .sev { padding:2px 9px; border-radius:999px; font-size:11.5px; font-weight:600; }
+  .sev.High { background:rgba(244,63,94,.15); color:#fda4af; } .sev.Medium { background:rgba(245,158,11,.15); color:#fcd34d; }
+  .sev.Low { background:rgba(16,185,129,.15); color:#6ee7b7; }
+  .tag { padding:2px 8px; border-radius:6px; font-size:11.5px; background:var(--panel2); border:1px solid var(--line); }
+  .p-TCP { color:#7dd3fc; } .p-UDP { color:#c4b5fd; } .p-DNS { color:#fcd34d; } .p-HTTP { color:#6ee7b7; } .p-ICMP { color:#fda4af; } .p-ARP { color:#f0abfc; }
+  input { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:13px; }
+  input:focus { outline:none; border-color:var(--accent); }
+  button, .btn { background:var(--accent); color:#04111f; border:0; border-radius:8px; padding:8px 13px; font-weight:600; cursor:pointer; font-size:13px; display:inline-block; }
+  button.ghost, .btn.ghost { background:transparent; color:var(--text); border:1px solid var(--line); }
+  button:hover, .btn:hover { filter:brightness(1.1); }
+  .row { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center; }
+  .msg { font-size:12px; color:var(--muted); }
+  .err { color:var(--high); }
+  .gauge { display:flex; align-items:center; gap:16px; margin-bottom:14px; }
+  .gauge .big { font-size:30px; font-weight:700; }
+  .bar { height:8px; border-radius:999px; background:var(--panel2); overflow:hidden; flex:1; }
+  .bar i { display:block; height:100%; width:0; transition:width .4s; }
+  .det { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--line); }
+  .det .n { margin-left:auto; font-weight:600; }
+  .ok { color:var(--low); font-size:12px; } .hit { color:var(--high); font-size:12px; }
+  ul.ins { margin:0; padding-left:18px; line-height:1.8; }
+  .fact { border-left:3px solid var(--accent2); padding:10px 14px; background:var(--panel2); border-radius:0 8px 8px 0; line-height:1.6; min-height:64px; transition:opacity .4s; }
+  .layer { border:1px solid var(--line); border-radius:10px; margin-bottom:10px; overflow:hidden; }
+  .layer header { display:flex; justify-content:space-between; padding:8px 12px; background:var(--panel2); font-weight:600; }
+  .layer header span { color:var(--muted); font-weight:400; font-size:12px; }
+  .layer dl { display:grid; grid-template-columns:200px 1fr; margin:0; padding:8px 12px; gap:4px 12px; }
+  .layer dt { color:var(--muted); } .layer dd { margin:0; font-family:Consolas, "Ubuntu Mono", monospace; }
+  tr.sel { background:rgba(56,189,248,.12) !important; }
+  tr.click { cursor:pointer; }
+  .open { color:var(--low); font-weight:600; } .closed { color:var(--muted); }
+  footer { grid-column:span 12; color:var(--muted); font-size:12px; text-align:center; padding-top:10px; }
+  @media (max-width:1200px) { .kpi { grid-column:span 4; } .w3, .w4, .w5 { grid-column:span 6; } .w6, .w7, .w8 { grid-column:span 12; } }
+  @media (max-width:800px) { .layout { grid-template-columns:1fr; } nav { display:none; } .kpi, .w3, .w4, .w5 { grid-column:span 12; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5z" fill="#0e2a44" stroke="#38bdf8" stroke-width="1.5"/><path d="m8.5 12 2.3 2.3 4.7-4.8" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><b>NetGuard</b><small>Network Security &amp; Monitoring Platform</small></div>
+  </div>
+  <div class="spacer"></div>
+  <span class="pill"><span class="dot" id="liveDot"></span><span id="capText">Connecting</span></span>
+  <span class="pill">Uptime <b id="uptime" class="mono">00:00:00</b></span>
+  <span class="pill threat" id="threatPill">Threat level: <span id="threatTop">Normal</span></span>
+</div>
+<div class="layout">
+  <nav>
+    <a href="#overview">Overview</a>
+    <a href="#traffic">Traffic analysis</a>
+    <a href="#threats">Threat detection</a>
+    <a href="#devices">Devices &amp; ports</a>
+    <a href="#packets">Packet inspector</a>
+    <a href="#learn">Insights &amp; facts</a>
+    <div class="foot">CSC-251 Computer Networks<br>Namal University Mianwali<br><a href="/api/export/summary.json">Download summary (JSON)</a></div>
+  </nav>
+  <main>
+    <section class="title" id="overview"><h2>Overview</h2><span>Live state of the monitored network</span></section>
+    <div class="card kpi"><div class="l">Packets captured</div><div class="v" id="kPackets">0</div><div class="s">since start</div></div>
+    <div class="card kpi"><div class="l">Data volume</div><div class="v" id="kBytes">0 B</div><div class="s">all interfaces</div></div>
+    <div class="card kpi"><div class="l">Packet rate</div><div class="v" id="kRate">0</div><div class="s">packets/s (5 s average)</div></div>
+    <div class="card kpi"><div class="l">Bandwidth</div><div class="v" id="kKbps">0</div><div class="s">kbit/s (5 s average)</div></div>
+    <div class="card kpi"><div class="l">Devices</div><div class="v" id="kDevices">0</div><div class="s">discovered hosts</div></div>
+    <div class="card kpi"><div class="l">Alerts</div><div class="v" id="kAlerts">0</div><div class="s">total raised</div></div>
+
+    <section class="title" id="traffic"><h2>Traffic analysis</h2><span>Throughput, protocols and top hosts</span></section>
+    <div class="card w8"><h3>Packets per second <small>last 60 seconds</small></h3><div class="chart"><canvas id="cPps"></canvas></div></div>
+    <div class="card w4"><h3>Protocol distribution</h3><div class="chart"><canvas id="cProto"></canvas></div></div>
+    <div class="card w4"><h3>OSI layer activity <small>packets per layer</small></h3><div class="chart"><canvas id="cOsi"></canvas></div></div>
+    <div class="card w4"><h3>Top services <small>by well-known port</small></h3><div class="chart"><canvas id="cSvc"></canvas></div></div>
+    <div class="card w4"><h3>Top talkers <small>bytes sent / received</small></h3><div class="chart"><canvas id="cTop"></canvas></div></div>
+
+    <section class="title" id="threats"><h2>Threat detection</h2><span>Rule-based detection of four attack types</span></section>
+    <div class="card w4">
+      <h3>Threat level <small>last 10 minutes</small></h3>
+      <div class="gauge"><div class="big" id="threatBig">Normal</div><div class="bar"><i id="threatBar"></i></div></div>
+      <div id="detectors"></div>
+    </div>
+    <div class="card w8">
+      <h3>Security alerts
+        <span class="row" style="margin:0">
+          <button onclick="selfTest()">Run self-test</button>
+          <a class="btn ghost" href="/api/export/alerts.csv">Export CSV</a>
+          <button class="ghost" onclick="resetAll()">Reset</button>
+        </span>
+      </h3>
+      <div class="msg" id="testMsg"></div>
+      <div class="scroll"><table><thead><tr><th>Time</th><th>Type</th><th>Severity</th><th>Source</th><th>Detail and recommended action</th></tr></thead>
+      <tbody id="tAlerts"></tbody></table></div>
+    </div>
+
+    <section class="title" id="devices"><h2>Devices &amp; ports</h2><span>Hosts on the network and their open services</span></section>
+    <div class="card w8">
+      <h3>Discovered devices</h3>
+      <div class="row">
+        <input id="subnet" value="172.22.192.0/24" size="18" aria-label="Subnet">
+        <button onclick="discover()">Scan subnet (ARP)</button>
+        <span class="msg" id="discMsg"></span>
+      </div>
+      <div class="scroll"><table><thead><tr><th>IP address</th><th>MAC address</th><th>Vendor</th><th>OS (TTL guess)</th><th>Sent</th><th>Received</th><th>Found by</th><th>Last seen</th></tr></thead>
+      <tbody id="tDevices"></tbody></table></div>
+    </div>
+    <div class="card w4">
+      <h3>Port &amp; service checker</h3>
+      <div class="row">
+        <input id="host" value="127.0.0.1" size="15" aria-label="Host">
+        <button onclick="checkPorts()">Check ports</button>
+      </div>
+      <div class="msg" id="portMsg">Checks 12 well-known TCP ports on a private or loopback host.</div>
+      <div class="scroll"><table><thead><tr><th>Port</th><th>Service</th><th>State</th></tr></thead>
+      <tbody id="tPorts"></tbody></table></div>
+    </div>
+
+    <section class="title" id="packets"><h2>Packet inspector</h2><span>Click a packet to see it decoded layer by layer</span></section>
+    <div class="card w12">
+      <h3>Live packets <span class="row" style="margin:0"><button class="ghost" id="pauseBtn" onclick="togglePause()">Pause feed</button></span></h3>
+      <div class="scroll" style="max-height:380px"><table class="nowrap"><thead><tr><th>#</th><th>Time</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Info</th><th>Len</th></tr></thead>
+      <tbody id="tPackets"></tbody></table></div>
+    </div>
+    <div class="card w12"><h3>Layer-by-layer decode <small id="inspId"></small></h3><div id="inspector" class="muted">Click any packet above to decode it layer by layer.</div></div>
+
+    <section class="title" id="learn"><h2>Insights &amp; facts</h2><span>What the traffic tells us</span></section>
+    <div class="card w6"><h3>Live insights</h3><ul class="ins" id="insights"><li class="muted">Waiting for traffic...</li></ul></div>
+    <div class="card w6"><h3>Did you know? <small><a href="#" onclick="nextFact();return false">Next fact</a></small></h3><div class="fact" id="fact"></div></div>
+
+    <footer>NetGuard &middot; Passive monitoring and rule-based detection &middot; For use only on networks you own or are authorised to monitor</footer>
+  </main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtBytes = b => b < 1024 ? b + " B" : b < 1048576 ? (b/1024).toFixed(1) + " KB" : (b/1048576).toFixed(2) + " MB";
+const fmtTime = s => [s/3600, s%3600/60, s%60].map(x => String(Math.floor(x)).padStart(2, "0")).join(":");
+const palette = ["#38bdf8","#818cf8","#f59e0b","#10b981","#f43f5e","#e879f9","#94a3b8","#2dd4bf"];
+const DETECTORS = ["Port scan", "ARP spoofing", "ICMP flood", "Suspicious DNS"];
+const LEVELS = { Normal:[10,"#10b981"], Guarded:[35,"#a3e635"], Elevated:[65,"#f59e0b"], High:[100,"#f43f5e"] };
+Chart.defaults.color = "#8b9bb8"; Chart.defaults.borderColor = "#23314f"; Chart.defaults.font.family = "Segoe UI, Ubuntu, Arial";
+const base = { animation:false, responsive:true, maintainAspectRatio:false };
+
+const ppsChart = new Chart($("cPps"), { type:"line",
+  data:{ labels:[], datasets:[{ data:[], borderColor:"#38bdf8", backgroundColor:"rgba(56,189,248,.12)", fill:true, tension:.3, pointRadius:0, borderWidth:2 }] },
+  options:{ ...base, plugins:{ legend:{ display:false } }, scales:{ x:{ ticks:{ maxTicksLimit:7 }, grid:{ display:false } }, y:{ beginAtZero:true, ticks:{ precision:0 } } } } });
+const protoChart = new Chart($("cProto"), { type:"doughnut", data:{ labels:[], datasets:[{ data:[], backgroundColor:palette, borderColor:"#111a2e", borderWidth:2 }] },
+  options:{ ...base, cutout:"62%", plugins:{ legend:{ position:"right", labels:{ boxWidth:12 } } } } });
+const osiChart = new Chart($("cOsi"), { type:"bar", data:{ labels:[], datasets:[{ data:[], backgroundColor:["#818cf8","#38bdf8","#2dd4bf","#f59e0b"], borderRadius:6 }] },
+  options:{ ...base, plugins:{ legend:{ display:false } }, scales:{ y:{ beginAtZero:true, ticks:{ precision:0 } }, x:{ grid:{ display:false } } } } });
+const svcChart = new Chart($("cSvc"), { type:"bar", data:{ labels:[], datasets:[{ data:[], backgroundColor:"#818cf8", borderRadius:6 }] },
+  options:{ ...base, indexAxis:"y", plugins:{ legend:{ display:false } }, scales:{ x:{ beginAtZero:true, ticks:{ precision:0 } }, y:{ grid:{ display:false } } } } });
+const topChart = new Chart($("cTop"), { type:"bar",
+  data:{ labels:[], datasets:[{ label:"Sent", data:[], backgroundColor:"#818cf8", borderRadius:4 }, { label:"Received", data:[], backgroundColor:"#38bdf8", borderRadius:4 }] },
+  options:{ ...base, indexAxis:"y", plugins:{ legend:{ position:"bottom", labels:{ boxWidth:12 } }, tooltip:{ callbacks:{ label:c => c.dataset.label + ": " + fmtBytes(c.raw) } } },
+    scales:{ x:{ stacked:true, ticks:{ callback:v => fmtBytes(v) } }, y:{ stacked:true, grid:{ display:false } } } } });
+
+let paused = false, packets = [], selected = null, facts = [], factIdx = 0;
+
+function setChart(ch, labels, data, i = 0) { ch.data.labels = labels; ch.data.datasets[i].data = data; ch.update(); }
+
+async function refresh() {
+  try {
+    const s = await (await fetch("/api/stats")).json();
+    $("kPackets").textContent = s.packets.toLocaleString();
+    $("kBytes").textContent = fmtBytes(s.bytes);
+    $("kRate").textContent = s.rate;
+    $("kKbps").textContent = s.kbps;
+    $("kDevices").textContent = s.device_count;
+    $("kAlerts").textContent = Object.values(s.alert_counts).reduce((a, b) => a + b, 0);
+    $("uptime").textContent = fmtTime(s.uptime);
+    const cap = s.capture;
+    $("liveDot").className = "dot" + (cap.capturing ? " live" : "");
+    $("capText").textContent = cap.capturing ? "Live on " + (cap.ifaces.join(", ") || "default") : cap.error ? "Capture stopped" : "Capture off";
+    const lvl = s.threat.level;
+    $("threatTop").textContent = lvl; $("threatPill").className = "pill threat lvl-" + lvl;
+    $("threatBig").textContent = lvl; $("threatBig").style.color = LEVELS[lvl][1];
+    $("threatBar").style.width = LEVELS[lvl][0] + "%"; $("threatBar").style.background = LEVELS[lvl][1];
+    $("detectors").innerHTML = DETECTORS.map(d => { const n = s.alert_counts[d] || 0;
+      return `<div class="det"><span>${d}</span><span class="${n ? "hit" : "ok"}">${n ? "Detected" : "Monitoring"}</span><span class="n">${n}</span></div>`; }).join("");
+    setChart(ppsChart, s.pps.map(x => new Date(x[0]*1000).toLocaleTimeString([], { hour12:false })), s.pps.map(x => x[1]));
+    setChart(protoChart, Object.keys(s.protocols), Object.values(s.protocols));
+    setChart(osiChart, Object.keys(s.osi), Object.values(s.osi));
+    setChart(svcChart, s.services.map(x => x[0]), s.services.map(x => x[1]));
+    topChart.data.labels = s.top_talkers.map(x => x[0]);
+    topChart.data.datasets[0].data = s.top_talkers.map(x => x[1]); topChart.data.datasets[1].data = s.top_talkers.map(x => x[2]); topChart.update();
+    $("insights").innerHTML = s.insights.length ? s.insights.map(t => `<li>${esc(t)}</li>`).join("") : `<li class="muted">Waiting for traffic...</li>`;
+    if (!paused) { packets = s.recent; renderPackets(); }
+    const al = await (await fetch("/api/alerts")).json();
+    $("tAlerts").innerHTML = al.map(a => `<tr><td class="mono">${a.time_str.slice(11)}</td><td>${esc(a.type)}</td><td><span class="sev ${a.severity}">${a.severity}</span></td><td class="mono">${esc(a.src)}</td><td>${esc(a.detail)}<div class="msg">Action: ${esc(a.tip)}</div></td></tr>`).join("")
+      || `<tr><td colspan="5" class="muted">No alerts. The network looks normal.</td></tr>`;
+    const dv = await (await fetch("/api/devices")).json();
+    $("tDevices").innerHTML = dv.map(d => `<tr><td class="mono">${esc(d.ip)}</td><td class="mono">${esc(d.mac)}</td><td>${esc(d.vendor)}</td><td>${esc(d.os || "-")}${d.hops != null ? ` <span class="muted">(${d.hops} hops)</span>` : ""}</td><td>${fmtBytes(d.sent)}</td><td>${fmtBytes(d.recv)}</td><td><span class="tag">${esc(d.source)}</span></td><td class="mono">${d.last_seen_str}</td></tr>`).join("")
+      || `<tr><td colspan="8" class="muted">No devices yet. Run an ARP scan.</td></tr>`;
+  } catch (e) { $("capText").textContent = "Dashboard offline"; $("liveDot").className = "dot"; }
+}
+
+function renderPackets() {
+  $("tPackets").innerHTML = packets.map(p => `<tr class="click ${selected && selected.id === p.id ? "sel" : ""}" onclick="inspect(${p.id})"><td class="muted">${p.id}</td><td class="mono">${p.time}</td><td class="mono">${esc(p.src)}</td><td class="mono">${esc(p.dst)}</td><td class="p-${p.proto}"><b>${p.proto}</b>${p.service && p.service !== p.proto ? ` <span class="muted">${esc(p.service)}</span>` : ""}</td><td class="wrap">${esc(p.info)}</td><td>${p.length}</td></tr>`).join("")
+    || `<tr><td colspan="7" class="muted">No packets yet.</td></tr>`;
+}
+
+function inspect(id) {
+  const p = packets.find(x => x.id === id); if (!p) return;
+  selected = p; renderPackets();
+  $("inspId").textContent = `packet #${p.id} \u00b7 ${p.length} bytes`;
+  $("inspector").className = "layers";
+  $("inspector").innerHTML = p.detail.map(l => `<div class="layer"><header>${esc(l.layer)}<span>${esc(l.osi)}</span></header><dl>${Object.entries(l.fields).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>`).join("")
+    || `<span class="muted">No decodable layers.</span>`;
+}
+
+function togglePause() { paused = !paused; $("pauseBtn").textContent = paused ? "Resume feed" : "Pause feed"; }
+
+async function post(url, body) {
+  const r = await fetch(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body || {}) });
+  return [r.ok, await r.json()];
+}
+async function discover() {
+  const subnet = $("subnet").value.trim();
+  if (!subnet) { $("discMsg").innerHTML = `<span class="err">Enter a subnet first, e.g. 172.22.192.0/24</span>`; return; }
+  $("discMsg").textContent = "Scanning...";
+  const [ok, d] = await post("/api/discover", { subnet });
+  $("discMsg").innerHTML = ok ? `${d.found.length} device(s) answered the ARP scan` : `<span class="err">${esc(d.error)}</span>`;
+  refresh();
+}
+async function checkPorts() {
+  const host = $("host").value.trim();
+  if (!host) { $("portMsg").innerHTML = `<span class="err">Enter a host IP first</span>`; return; }
+  $("portMsg").textContent = "Checking...";
+  const [ok, d] = await post("/api/ports", { host });
+  if (!ok) { $("portMsg").innerHTML = `<span class="err">${esc(d.error)}</span>`; return; }
+  $("portMsg").textContent = `${d.ports.filter(p => p.state === "open").length} open port(s) on ${d.host}`;
+  $("tPorts").innerHTML = d.ports.map(p => `<tr><td class="mono">${p.port}</td><td>${p.service}</td><td class="${p.state}">${p.state}</td></tr>`).join("");
+}
+async function selfTest() {
+  const [ok, d] = await post("/api/selftest");
+  $("testMsg").textContent = ok ? `Self-test: ${d.injected} simulated packets injected (normal traffic plus four attacks).` : "Self-test failed";
+  refresh();
+}
+async function resetAll() { await post("/api/reset"); $("tPorts").innerHTML = ""; $("testMsg").textContent = ""; selected = null; $("inspector").className = "muted"; $("inspector").innerHTML = "Click any packet above to decode it layer by layer."; refresh(); }
+function nextFact() {
+  if (!facts.length) return;
+  $("fact").style.opacity = 0;
+  setTimeout(() => { $("fact").textContent = facts[factIdx++ % facts.length]; $("fact").style.opacity = 1; }, 250);
+}
+fetch("/api/facts").then(r => r.json()).then(f => { facts = f.sort(() => Math.random() - .5); nextFact(); setInterval(nextFact, 9000); });
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

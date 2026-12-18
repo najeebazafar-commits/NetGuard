@@ -2,7 +2,7 @@ import threading
 import time
 from collections import Counter, deque
 
-from netinfo import ICMP_TYPES, flag_names, os_guess, service_name, vendor
+from core.netinfo import ICMP_TYPES, flag_names, os_guess, service_name, vendor
 
 
 class TrafficMonitor:
