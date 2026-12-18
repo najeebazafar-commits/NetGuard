@@ -8,12 +8,12 @@ import time
 
 from flask import Flask, Response, jsonify, render_template, request
 
-from config import CFG
-from detector import Detector
-from monitor import TrafficMonitor
-from netinfo import FACTS, MITIGATION, os_guess, vendor
-from storage import Storage
-import selftest
+from core.config import CFG
+from core.detector import Detector
+from core.monitor import TrafficMonitor
+from core.netinfo import FACTS, MITIGATION, os_guess, vendor
+from core.storage import Storage
+from tests import selftest
 
 app = Flask(__name__)
 app.config["JSON_SORT_KEYS"] = False
@@ -54,7 +54,7 @@ def process(p):
 
 def start_capture(ifaces, bpf):
     from scapy.all import sniff
-    from decoder import decode
+    from core.decoder import decode
 
     def handle(pkt):
         try:
@@ -149,7 +149,7 @@ def devices():
 def discover():
     subnet = (request.get_json(silent=True) or {}).get("subnet", "")
     try:
-        from discovery import arp_scan
+        from core.discovery import arp_scan
         found = arp_scan(subnet, iface=state["ifaces"][0] if state["ifaces"] else None)
         for d in found:
             db.upsert_device(d["ip"], d["mac"], d["hostname"], source="Active (ARP scan)")
@@ -162,7 +162,7 @@ def discover():
 def ports():
     host = (request.get_json(silent=True) or {}).get("host", "")
     try:
-        from portcheck import check_ports
+        from core.portcheck import check_ports
         return jsonify({"host": host, "ports": check_ports(host)})
     except Exception as e:
         return jsonify({"error": str(e)}), 400

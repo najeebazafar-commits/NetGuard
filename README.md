@@ -1,26 +1,43 @@
 # NetGuard – Intelligent Network Security & Monitoring Platform
 
-CSC-251 Computer Networks semester project, Namal University.
+CSC-251 Computer Networks semester project, Namal University Mianwali (Fall 2026).
+
+**Team:** Najeeba (NUM-BSCS-2024-61), Kashif Ali (NUM-BSCS-2024-29), Najia Nayab (NUM-BSCS-2024-62), Ahmed Ali (NUM-BSCS-2024-02)
 
 NetGuard captures live traffic, decodes each packet layer by layer, discovers devices with ARP,
 measures traffic per host and per protocol, checks open ports, detects four attacks
 (port scan, ARP spoofing, ICMP flood, suspicious DNS) and shows everything on a live web dashboard.
 
-## Files
+## Project structure
 
-| File | Module | What it does |
-|---|---|---|
-| `decoder.py` | 1. Packet capture and protocol analyser | Decodes Ethernet, ARP, IPv4, TCP, UDP, ICMP, DNS and HTTP with Scapy |
-| `discovery.py` | 2. Device discovery | ARP scan of a subnet: IP, MAC, hostname |
-| `monitor.py` | 3. Traffic monitor | Packets/bytes per protocol and per host, packets per second |
-| `portcheck.py` | 4. Port and service checker | TCP connect check of common ports (private/loopback IPs only) |
-| `detector.py` | 5. Threat detection engine | Four rule-based detectors with time windows and thresholds |
-| `storage.py` | 6. Alerts and logging | SQLite database for alerts and devices (`netguard.db`) |
-| `app.py`, `templates/index.html` | 7. Web dashboard | Flask backend, Chart.js dashboard refreshed every 2 s |
-| `config.py` | – | Detection thresholds |
-| `selftest.py` | – | Simulated attack packets for an offline demo |
+```
+NetGuard/
+├── app.py                  # Entry point: Flask web server + live packet capture
+├── core/                   # Core modules
+│   ├── config.py           # Detection thresholds
+│   ├── decoder.py          # Module 1: packet capture and protocol decoding (Scapy)
+│   ├── discovery.py        # Module 2: ARP-based device discovery
+│   ├── monitor.py          # Module 3: traffic statistics per host and protocol
+│   ├── portcheck.py        # Module 4: port and service checker
+│   ├── detector.py         # Module 5: threat detection engine (4 rules)
+│   ├── storage.py          # Module 6: SQLite alert and device log
+│   └── netinfo.py          # Port names, MAC vendors, TTL OS guess, tips, facts
+├── templates/
+│   └── index.html          # Module 7: web dashboard (Chart.js)
+├── tests/
+│   └── selftest.py         # Simulated attack packets for an offline demo
+├── scripts/
+│   └── demo_traffic.sh     # Generates normal traffic for testing
+├── docs/screenshots/       # Dashboard screenshots
+├── requirements.txt
+└── README.md
+```
 
-## 1. Install (Ubuntu VM)
+## Tech stack
+
+Python 3 · Scapy · Flask · SQLite · Chart.js · tested on Ubuntu 24.04 (WSL2)
+
+## 1. Install (Ubuntu / WSL)
 
 ```bash
 sudo apt update
@@ -35,14 +52,16 @@ Find your interface name:
 ip a
 ```
 
-Start NetGuard (root is needed to capture packets). This captures on the VM's network card and on loopback:
+Start NetGuard (root is needed to capture packets). This captures on the network card and on loopback:
 
 ```bash
 cd netguard
-sudo python3 app.py --iface enp0s3,lo
+sudo python3 app.py --iface eth0,lo
 ```
 
-Open http://127.0.0.1:5000 in Firefox inside the VM.
+(Use `enp0s3` instead of `eth0` in a VirtualBox VM.) In a second terminal, run `./scripts/demo_traffic.sh` to generate normal traffic.
+
+Open http://localhost:5000 in a browser.
 
 Dashboard only, without capture (for a quick demo): `python3 app.py --no-capture`
 
@@ -51,7 +70,7 @@ Dashboard only, without capture (for a quick demo): `python3 app.py --no-capture
 | Test | Command | Expected result |
 |---|---|---|
 | Packet decoding | `ping -c 4 google.com` and `curl http://example.com` | ICMP, DNS and HTTP rows in the live decoder; compare with Wireshark |
-| Device discovery | Dashboard → subnet `10.0.2.0/24` → Scan | Gateway and VirtualBox hosts listed with IP and MAC |
+| Device discovery | Dashboard → your subnet (e.g. `172.22.192.0/24`) → Scan | Gateway and VirtualBox hosts listed with IP and MAC |
 | Port checker | Dashboard → host `127.0.0.1` → Check | Port 5000 open (NetGuard itself) |
 | Port scan | `sudo nmap -sS -p 1-200 127.0.0.1` | High "Port scan" alert |
 | ICMP flood | `sudo ping -f -c 500 127.0.0.1` | Medium "ICMP flood" alert |
@@ -74,7 +93,7 @@ All tests run only on the VM itself (loopback) or the VM's own NAT network.
 - Live insights and rotating networking facts
 - Full summary download as JSON (left menu)
 
-## 5. Thresholds (`config.py`)
+## 5. Thresholds (`core/config.py`)
 
 | Attack | Rule |
 |---|---|
@@ -84,3 +103,7 @@ All tests run only on the VM itself (loopback) or the VM's own NAT network.
 | Suspicious DNS | ≥ 25 different domain names queried by one host within 10 s, or a domain longer than 50 characters, or a label of 20+ characters with high entropy |
 
 The same alert type from the same source is raised at most once every 20 s.
+
+## Ethics
+
+NetGuard is for networks you own or are authorised to monitor. All attack tests in this project were run only against the team's own machine (loopback) inside an isolated WSL2 environment.
