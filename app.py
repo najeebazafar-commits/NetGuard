@@ -43,7 +43,7 @@ def process(p):
         if key not in seen_hosts:
             seen_hosts.add(key)
             db.upsert_device(p["arp_psrc"], p["arp_hwsrc"], source="Passive (ARP)")
-    elif p.get("src_ip") and p.get("src_mac") and is_local(p["src_ip"]) and p["src_mac"] != "00:00:00:00:00:00":
+    elif p.get("src_ip") and p.get("src_mac") and is_local(p["src_ip"]) and p["src_ip"] != "0.0.0.0" and p["src_mac"] != "00:00:00:00:00:00":
         key = (p["src_ip"], p["src_mac"])
         if key not in seen_hosts:
             seen_hosts.add(key)
@@ -226,4 +226,4 @@ if __name__ == "__main__":
     print(f"  Database    : {CFG['DB_PATH']}")
     print("  Stop        : press Ctrl+C")
     print("=" * 56)
-    app.run(host="0.0.0.0", port=a.port, debug=False, threaded=True)
+    app.run(host="127.0.0.1", port=a.port, debug=False, threaded=True)

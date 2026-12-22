@@ -38,7 +38,7 @@ class Detector:
             q = self.syn[p["src_ip"]]
             q.append((now, p["dst_ip"], p["dport"]))
             self._purge(q, now, self.cfg["PORTSCAN_WINDOW"])
-            ports = {(d, port) for _, d, port in q}
+            ports = {(d, port) for _, d, port in q if d == p["dst_ip"]}
             if len(ports) >= self.cfg["PORTSCAN_PORTS"]:
                 targets = sorted({d for d, _ in ports})
                 out.append(self._alert(now, "Port scan", "High", p["src_ip"],
